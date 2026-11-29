@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using GwentAI;
@@ -20,21 +21,25 @@ public static class ProtocolInfo
     /// </summary>
     public static string Version { get; } = Compute();
 
-    private static string Compute()
+    /// <summary>
+    /// Kimlik hesabı. Sayılar her zaman <see cref="CultureInfo.InvariantCulture"/> ile yazılır: Windows bölge ayarı (tr-TR "0,6", en-US "0.6")
+    /// farklı iki bilgisayar aynı sürümde bile farklı kimlik üretmesin. Herkese açık: test başka kültürde yeniden hesaplayıp aynı çıktıyı doğrular.
+    /// </summary>
+    public static string Compute()
     {
+        var ci = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
         foreach (var c in CardCatalog.Default.All.OrderBy(c => c.Id, StringComparer.Ordinal))
-            sb.Append(c.Id).Append('|').Append(c.Faction).Append('|').Append(c.Strength).Append('|').Append(c.Copies).Append('|')
-              .Append(string.Join(",", c.Abilities)).Append('|').Append(c.Hero).Append('|').Append(c.Row).Append(';');
+            sb.Append(ci, $"{c.Id}|{c.Faction}|{c.Strength}|{c.Copies}|{string.Join(",", c.Abilities)}|{c.Hero}|{c.Row};");
         // Han Ligi: kart seti ve ayar sayıları (iki taraf aynı kuralla oynamalı)
         foreach (var d in HanLigi.CardSet.All.OrderBy(d => d.Id, StringComparer.Ordinal))
-            sb.Append("han:").Append(d.Id).Append('|').Append(d.Tier).Append('|').Append(d.Power).Append('|').Append(d.Row).Append('|').Append(d.Ability).Append('|').Append(d.Special).Append('|').Append(d.Hero).Append('|').Append(string.Join(",", d.Tags)).Append(';');
-        sb.Append($"han-tuning:{HanLigi.Tuning.Income},{HanLigi.Tuning.WinGold},{HanLigi.Tuning.InterestPer},{HanLigi.Tuning.InterestCap},{HanLigi.Tuning.XpCost},{HanLigi.Tuning.StartFocus},{HanLigi.Tuning.DamageMult},{HanLigi.Tuning.PveLater};");
-        for (var s = -6; s <= 6; s++) sb.Append(HanLigi.Tuning.StreakGold(s)).Append(',');
-        foreach (var t in Enum.GetValues<HanLigi.Tag>()) sb.Append(string.Join("/", HanLigi.Tuning.Breakpoints(t))).Append(',');
-        sb.Append($"{HanLigi.Tuning.CatWinGold},{HanLigi.Tuning.ManticorePotionsFrom},{HanLigi.Tuning.DamageMode};");
-        sb.Append($"focus:{HanLigi.Tuning.FocusCap},{HanLigi.Tuning.QuenRefund},{HanLigi.Tuning.YrdenBlocksAard},{HanLigi.Tuning.YrdenMode},{HanLigi.Tuning.YrdenCost},{HanLigi.Tuning.YrdenPotion},{HanLigi.Tuning.AmbushBase},{HanLigi.Tuning.YrdenAmbushPct};");
-        for (var r = 1; r <= 30; r++) sb.Append(HanLigi.Tuning.DamageRamp(r)).Append(',');
+            sb.Append(ci, $"han:{d.Id}|{d.Tier}|{d.Power}|{d.Row}|{d.Ability}|{d.Special}|{d.Hero}|{string.Join(",", d.Tags)};");
+        sb.Append(ci, $"han-tuning:{HanLigi.Tuning.Income},{HanLigi.Tuning.WinGold},{HanLigi.Tuning.InterestPer},{HanLigi.Tuning.InterestCap},{HanLigi.Tuning.XpCost},{HanLigi.Tuning.StartFocus},{HanLigi.Tuning.DamageMult},{HanLigi.Tuning.PveLater};");
+        for (var s = -6; s <= 6; s++) sb.Append(ci, $"{HanLigi.Tuning.StreakGold(s)},");
+        foreach (var t in Enum.GetValues<HanLigi.Tag>()) sb.Append(ci, $"{string.Join("/", HanLigi.Tuning.Breakpoints(t))},");
+        sb.Append(ci, $"{HanLigi.Tuning.CatWinGold},{HanLigi.Tuning.ManticorePotionsFrom},{HanLigi.Tuning.DamageMode};");
+        sb.Append(ci, $"focus:{HanLigi.Tuning.FocusCap},{HanLigi.Tuning.QuenRefund},{HanLigi.Tuning.YrdenBlocksAard},{HanLigi.Tuning.YrdenMode},{HanLigi.Tuning.YrdenCost},{HanLigi.Tuning.YrdenPotion},{HanLigi.Tuning.AmbushBase},{HanLigi.Tuning.YrdenAmbushPct};");
+        for (var r = 1; r <= 30; r++) sb.Append(ci, $"{HanLigi.Tuning.DamageRamp(r)},");
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));
         return $"p{Number}-{Convert.ToHexString(hash, 0, 4).ToLowerInvariant()}";
     }
